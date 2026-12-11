@@ -1,0 +1,576 @@
+<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>راهنمای پروژه Breakout</title><style>body{font:17px/1.95 Tahoma,sans-serif;max-width:56rem;margin:auto;padding:2em;color:#172535}h2{border-bottom:1px solid #9ab}code,pre{direction:ltr;unicode-bidi:isolate;background:#eff3f7}pre{overflow:auto;text-align:left;line-height:1.5;padding:1em}summary{cursor:pointer;color:#14618a}</style><h1>راهنمای اجرای ویندوز و دفاع پروژه‌ی Breakout</h1>
+<p>این پروژه یک بازی آجرشکن با Java و Swing است. هدف بازیکن شکستن همه‌ی آجرها پیش از تمام شدن جان‌هاست. این راهنما را می‌توانی آفلاین بخوانی و در انتهای آن سورس هر فایل را با شماره‌ی خط باز کنی.</p>
+<h2>اجرا و تغییر روی ویندوز</h2>
+<ol>
+<li><p>روی ZIP راست‌کلیک کن و Extract All را بزن. داخل پوشه‌ی استخراج‌شده <code>Run.bat</code> را باز کن. از داخل خود ZIP اجرا نکن: فایل اجرایی و JAR باید کنار هم باشند.</p>
+</li>
+<li><p>به Java 17 یا بالاتر با پشتیبانی گرافیکی نیاز داری. اگر نصب نیست، برای یک ویندوز معمولی ۶۴ بیتی می‌توانی JDK 21 برای Windows x64 را از <a href="https://adoptium.net/temurin/releases/?version=21&amp;os=windows">Eclipse Adoptium</a> بگیری؛ برای دستگاه ARM نسخه‌ی مناسب دستگاه را انتخاب کن. در نصب، افزودن Java به PATH را فعال کن. یک Command Prompt جدید باز کن و <code>java -version</code> را بزن. اگر <code>JAVA_HOME</code> تنظیم است، باید به پوشه‌ی نسخه‌ی مناسب جاوا اشاره کند، نه به زیرپوشه‌ی bin. اسکریپت آن را بر PATH مقدم می‌داند.</p>
+</li>
+<li><p>جهت چپ و راست: حرکت تخته؛ Space: پرتاب؛ P: مکث یا ادامه؛ R: شروع مجدد. اگر کلیدها عمل نمی‌کنند، پنجره‌ی بازی را فعال کن و روی پنل کلیک کن.</p>
+</li>
+<li><p>برای اجرای دستی، در پوشه‌ی بازی در نوار آدرس Explorer بنویس <code>cmd</code>، Enter بزن و دستور <code>java -jar Breakout.jar</code> را اجرا کن. اگر <code>UnsupportedClassVersionError</code> دیدی، جاوایی که واقعاً اجرا شده قدیمی است. اگر <code>Unable to access jarfile</code> دیدی، پوشه یا نام فایل را بررسی کن.</p>
+</li>
+<li><p>تغییر کد اختیاری است. پس از تغییر فایل‌های <code>src</code>، با <strong>JDK</strong> نسخه‌ی ۱۷ یا بالاتر <code>Build.bat</code> را اجرا کن و بعد <code>Run.bat</code> را بزن. JRE برای بازی کفایت می‌کند ولی کامپایلر ندارد. اسکریپت ساخت با <code>javac --release 17</code> از Main شروع می‌کند؛ <code>-sourcepath src</code> محل سورس وابستگی‌ها و <code>-d</code> محل خروجی را مشخص می‌کند. سپس ابزار <code>jar</code> کلاس‌های خروجی را با نقطه‌ی ورود <code>breakout.Main</code> در یک JAR می‌گذارد. JAR آماده‌ی اولیه از کلاس‌های کامپایل‌شده‌ی خود آرشیو بسته‌بندی شده و شماره‌ی نسخه‌ی کلاس‌هایش ۶۱، یعنی Java 17 است. بسته شامل خود Java نیست.</p>
+</li>
+</ol>
+<h2>داستان یک فریم</h2>
+<p>در شروع، توپ روی تخته است. فشار Space توسط موتور دریافت می‌شود. موتور بررسی می‌کند حالت READY باشد، به مدل دستور پرتاب می‌دهد و حالت را RUNNING می‌کند. اینجا هنوز توپ جابه‌جا نشده است. رویداد بعدی تایمر باعث <code>update()</code>، سپس <code>moveBall()</code> و در نهایت <code>ball.move()</code> می‌شود. مدل برخوردها و وضعیت را تعیین می‌کند. موتور <code>repaint()</code> درخواست می‌کند و Swing بعداً <code>paintComponent()</code> را برای نمایش نتیجه اجرا می‌کند. بنابراین «تصمیم»، «حرکت» و «رسم» یک چیز نیستند.</p>
+<h2>Main — اتصال اجزا</h2>
+<p><code>main(String[] args)</code> نقطه‌ی شروع است؛ static است تا JVM بدون ساخت شیء Main آن را اجرا کند. <code>SwingUtilities.invokeLater</code> ساختن UI را به رشته‌ی پردازش رویداد Swing یا EDT می‌سپارد. ابتدا یک ذخیره‌ساز حافظه‌ای، یک مدل، یک پنل با همان مدل، و یک موتور با همین سه وابستگی ساخته می‌شود. یعنی مدل جداگانه‌ای برای رسم وجود ندارد. JFrame پنجره‌ی سیستم‌عامل است و JPanel محتوای داخل آن. EXIT_ON_CLOSE خروج از برنامه، setResizable(false) اندازه‌ی ثابت، add افزودن پنل، pack تنظیم اندازه‌ی پنجره برحسب پنل و setLocationRelativeTo(null) وسط‌چین کردن پنجره را انجام می‌دهند. بعد از نمایان‌شدن پنجره، پنل درخواست فوکوس می‌کند. <code>engine.start()</code> زمان‌بندی را شروع می‌کند، نه پرتاب توپ را.</p>
+<h2>GameSettings — قرارداد ابعاد</h2>
+<p><code>public static final</code> یعنی قابل دسترسی، متعلق به کلاس و غیرقابل انتساب مجدد. کلاس final است تا زیرکلاس نداشته باشد و سازنده‌ی private جلوی ساخت شیء معمولی را می‌گیرد. همه‌ی ابعاد بر حسب پیکسل‌اند: زمین ۸۰۰×۶۰۰، نوار اطلاعات به ارتفاع ۳۵؛ تخته ۱۰۰×۱۵ در y=545 و هر حرکت ۸ پیکسل؛ توپ قطر ۱۶، شعاع ۸ و سرعت ۶ پیکسل در تیک. آرایش آجرها ۵ ردیف و ۸ ستون، اندازه‌ی هر آجر ۸۵×۲۵، فاصله ۶ و مبدأ (۳۹،۶۰) است. هر آجر ۱۰۰ امتیاز و شروع بازی با ۳ جان است. <code>1000 / 60</code> تقسیم صحیح است و به ۱۶ میلی‌ثانیه می‌رسد؛ هدف حرکت روان است نه تضمین دقیق ۶۰ فریم.</p>
+<h2>GameState — حالت‌ها</h2>
+<p>این enum متد سفارشی ندارد. READY یعنی توپ روی تخته و آماده‌ی پرتاب؛ RUNNING یعنی فیزیک فعال؛ PAUSED یعنی مکث؛ GAME_OVER یعنی جان تمام؛ VICTORY یعنی آجر سالم نمانده است. یک مقدار از enum جای چند boolean را گرفته تا مثلاً بازی هم‌زمان در حالت برد و مکث نباشد. R از هر حالت به READY می‌برد. از دست دادن جان در صورت باقی بودن جان نیز به READY می‌برد ولی برخلاف R، امتیاز، آجرها و محل تخته را حفظ می‌کند.</p>
+<h2>Paddle — تخته</h2>
+<ul>
+<li><code>Paddle()</code> با <code>reset()</code> مقدار اولیه را می‌دهد. <code>reset()</code> لبه‌ی چپ را روی <code>(800-100)/2 = 350</code> می‌گذارد، پس مرکز ۴۰۰ است.</li>
+<li><code>moveLeft()</code> از <code>max(0,x-8)</code> و <code>moveRight()</code> از <code>min(700,x+8)</code> استفاده می‌کند. ۷۰۰ سقفِ لبه‌ی چپ است، نه سقفِ مرکز تخته.</li>
+<li><code>getX()</code> لبه‌ی چپ، <code>getY()</code> ارتفاع ثابت از تنظیمات و <code>getCenterX()</code> لبه‌ی چپ به‌علاوه‌ی نصف عرض را می‌دهند. ارتفاع فیلد متغیر نیست چون تخته بالا و پایین نمی‌رود.</li>
+</ul>
+<h2>Ball — توپ و ریاضیات آن</h2>
+<ul>
+<li><code>attachTo(paddle)</code> بالا-چپ کادر توپ را یک شعاع چپ‌تر از مرکز تخته و یک قطر بالاتر از بالای تخته می‌گذارد. هر دو سرعت صفر می‌شوند. توپ در شروع در (۳۹۲،۵۲۹) است. همراهی توپ با تخته با اجرای تکراری همین متد در READY حاصل می‌شود، نه با رابطه‌ی والد–فرزندی گرافیکی.</li>
+<li><code>launch()</code> سرعت افقی را ۲ و سرعت عمودی را منفی ریشه‌ی <code>6²-2²</code> می‌کند؛ یعنی سرعت کل ۶ است. y در Swing رو به پایین زیاد می‌شود، پس منفی یعنی رو به بالا. پرتاب تصادفی نیست.</li>
+<li><code>move()</code> مؤلفه‌های سرعت را به مختصات اضافه می‌کند. مختصات double هستند تا گردکردن در هر تیک زاویه را خراب نکند. <code>reverseX()</code> و <code>reverseY()</code> علامت یک مؤلفه را برعکس می‌کنند؛ اندازه‌ی سرعت عوض نمی‌شود.</li>
+<li><code>bounceOffPaddle(paddle)</code> اختلاف افقی مرکز توپ و مرکز تخته را بر نصف عرض تخته تقسیم می‌کند. این offset را به بازه‌ی منفی یک تا مثبت یک محدود می‌کند، چون مرکز توپ می‌تواند کمی بیرون تخته باشد اما بخشی از آن برخورد کند. سپس offset ضربدر ۶۰ درجه و تبدیل به رادیان می‌شود. زاویه نسبت به عمود است: <code>vx=6 sin(angle)</code> و <code>vy=-6 cos(angle)</code>. وسط تخته یعنی مستقیم بالا؛ سمت چپ یعنی بالا و چپ. حد ۶۰ درجه نمی‌گذارد توپ کاملاً افقی حرکت کند. اندازه‌ی سرعت به دلیل اتحاد مربع سینوس و کسینوس ثابت است.</li>
+<li><code>getX/getY</code> مختصات و <code>getVelocityX/getVelocityY</code> مؤلفه‌های سرعت را می‌دهند. <code>setX/setY</code> برای برگرداندن موقعیت به نقطه‌ی مجاز بعد از برخورد استفاده می‌شوند. علامت سرعت عمودی را مدل برای تشخیص پایین‌آمدن می‌خواند.</li>
+</ul>
+<h2>Brick — آجر</h2>
+<p><code>Brick(row,column)</code> مختصات ثابت هر آجر را محاسبه می‌کند: <code>x=39+column*(85+6)</code> و <code>y=60+row*(25+6)</code>. شماره‌ها از صفر شروع می‌شوند. <code>getX/getY</code> مختصات را می‌دهند. <code>hit()</code> فقط پرچم destroyed را true می‌کند. <code>isDestroyed()</code> آن پرچم را برمی‌گرداند؛ مقدار اولیه‌ی boolean عضو شیء در جاوا false است. آجر از لیست حذف نمی‌شود. یک آجر به‌تنهایی مسئول امتیاز یا تصمیم برد نیست.</p>
+<h2>GameModel — قوانین و وضعیت بازی</h2>
+<ul>
+<li><code>GameModel()</code> یک توپ و تخته‌ی متعلق به مدل و لیست آجرها را در اختیار دارد؛ مقداردهی این فیلدها پیش از بدنه‌ی سازنده انجام شده است. در بدنه، آجرها ساخته و توپ روی تخته گذاشته می‌شود. <code>createBricks()</code> ابتدا لیست را خالی می‌کند، سپس با دو حلقه از روی هر زوج ردیف و ستون یک Brick می‌سازد. خالی‌کردن لازم است چون در ریست همان لیست استفاده می‌شود.</li>
+<li><code>reset()</code> تخته را وسط می‌گذارد، توپ را وصل می‌کند، آرایش آجرها را از نو می‌سازد و امتیاز، جان و حالت اولیه را برمی‌گرداند. <code>updateReadyBall()</code> فقط توپ را روی محل فعلی تخته تنظیم می‌کند.</li>
+<li><code>moveBall()</code> هسته‌ی فیزیک است: نخست توپ یک گام جلو می‌رود؛ اگر چپ یا راست از زمین گذشت، x اصلاح و vx معکوس می‌شود. اگر بالای توپ وارد HUD شد، y روی ۳۵ گذاشته و vy برعکس می‌شود. دیوار کف نداریم.</li>
+<li>سپس مستطیل توپ و تخته ساخته می‌شود. اگر <code>velocityY&gt;0</code> و دو مستطیل هم‌پوشانی داشته باشند، توپ درست بالای تخته گذاشته می‌شود و زاویه‌ی برگشت با محل ضربه تعیین می‌شود. شرط سرعت مانع برگشت مجدد توپ در حال دور شدن است. توپ دایره‌ای کشیده می‌شود ولی برخوردش مستطیلی و با مختصات صحیح است.</li>
+<li>برای هر آجر سالم، برخورد کادر آن با کادر توپ ارزیابی می‌شود. در نخستین برخورد، آجر علامت می‌خورد، امتیاز اضافه می‌شود، مؤلفه‌ی عمودی توپ معکوس می‌شود و اگر آجر سالم نمانده باشد حالت VICTORY می‌شود. <code>break</code> اجرای حلقه را متوقف می‌کند؛ پس در یک تیک حداکثر یک آجر شکسته می‌شود. برخورد با پهلوی آجر هم در این نسخه فقط vy را برمی‌گرداند؛ این یک ساده‌سازی است.</li>
+<li>در پایان اگر لبه‌ی پایین توپ از ارتفاع زمین بیشتر شد، یک جان کم می‌شود. جان صفر یعنی GAME_OVER؛ در غیر این صورت READY و توپ روی تخته. مقدار برگشتی true یعنی در همین تیک جان از دست رفت، نه اینکه الزاماً بازی تمام شد. در غیر این صورت false. موتور فعلی این مقدار را مصرف نمی‌کند.</li>
+<li><code>launch()</code> فقط کار پرتاب را به Ball واگذار می‌کند؛ تغییر حالت در موتور است. <code>movePaddleLeft/movePaddleRight</code> هم حرکت را به Paddle می‌سپارند. <code>setState/getState</code> وضعیت را می‌نویسند/می‌خوانند. <code>getPaddle/getBall</code> همان اشیای داخلی را می‌دهند. <code>getScore/getLives</code> امتیاز و جان را می‌دهند. <code>getBricks()</code> نمای غیرقابل‌تغییر از لیست می‌دهد، نه کپی عمیق؛ خود آجرها هنوز متد hit دارند. <code>getRemainingBricks()</code> با یک پیمایش آجرهای سالم را می‌شمارد.</li>
+</ul>
+<h2>GameEngine — کنترلر</h2>
+<ul>
+<li><code>GameEngine(model,canvas,scoreStorage)</code> وابستگی‌ها را از بیرون می‌گیرد، رکورد را برای نمایش می‌خواند، یک <code>javax.swing.Timer</code> با callback به <code>update()</code> می‌سازد و کلیدها را ثبت می‌کند. <code>start()</code> فقط <code>timer.start()</code> را اجرا می‌کند. callback این تایمر روی EDT اجرا می‌شود؛ برای هر توپ یا هر کلید thread مستقل نداریم.</li>
+<li><code>setUpKeys()</code> از InputMap برای ارتباط «رویداد کلید ← نام عمل» و ActionMap برای «نام عمل ← رفتار» استفاده می‌کند. ثبت جداگانه‌ی فشار و رهاشدن چپ/راست دو پرچم را تنظیم می‌کند. حرکت واقعی در تیک اتفاق می‌افتد، نه به تعداد تکرار کلید توسط سیستم‌عامل. Space و P و R به متدهای خود موتور وصل می‌شوند.</li>
+<li><code>bind(...)</code> کلید بدون modifier را ثبت می‌کند؛ پارامتر سوم <code>getKeyStroke</code> یعنی onKeyRelease، به همین دلیل از <code>!pressed</code> استفاده شده. سپس یک AbstractAction بی‌نام می‌سازد که در <code>actionPerformed(event)</code> متد <code>run()</code> از Runnable داده‌شده را اجرا می‌کند. <code>this::reset</code> ارجاع به رفتار است، نه اجرای فوری آن؛ <code>() -&gt; leftPressed = true</code> هم یک رفتار کوتاه بدون پارامتر است.</li>
+<li><code>onSpace()</code> فقط در READY پرتاب و گذار به RUNNING را انجام می‌دهد. <code>onPause()</code> فقط RUNNING و PAUSED را جابه‌جا می‌کند. <code>reset()</code> مدل را ریست، پرچم‌های جهت را خاموش و رکورد موجود را دوباره می‌خواند.</li>
+<li><code>update()</code> اول تخته را در READY یا RUNNING حرکت می‌دهد. سپس توپ در READY روی تخته می‌ماند یا در RUNNING حرکت می‌کند. بعد از حرکت دوباره وضعیت مدل را می‌خواند چون همین تیک ممکن است بازی را تمام کرده باشد. در حالت پایانی امتیاز را برای ذخیره می‌فرستد، رکورد را می‌خواند و repaint درخواست می‌کند. در مکث یا پایان همچنان تیک و رسم داریم ولی حرکت نداریم. دو جهت با دو if مستقل بررسی می‌شوند: وسط زمین عموماً یکدیگر را خنثی می‌کنند، روی مرز چپ لزوماً نه.</li>
+</ul>
+<h2>BreakoutCanvas — نما</h2>
+<ul>
+<li><code>BreakoutCanvas(model)</code> یک JPanel با اندازه‌ی ترجیحی زمین، پس‌زمینه‌ی تیره و قابلیت گرفتن فوکوس تنظیم می‌کند. <code>setHighScore(int)</code> مقدار نمایشی Best را می‌گیرد؛ نما فایل یا ذخیره‌ساز نمی‌خواند.</li>
+<li><code>paintComponent(Graphics)</code> بازنویسی متد Swing است. ابتدا <code>super.paintComponent</code> پس‌زمینه را پاک می‌کند تا رد توپ نماند. یک کپی Graphics2D می‌سازد، anti-aliasing را فعال می‌کند و به ترتیب HUD، آجرها، اشیای متحرک و پیام را می‌کشد. <code>dispose</code> منابع همان کپی را آزاد می‌کند. این متد بازی را جلو نمی‌برد، چون Swing ممکن است بدون تیک جدید هم تصمیم به رسم بگیرد.</li>
+<li><code>drawHud(g)</code> نوار بالایی و متن Score، Lives و Best را رسم می‌کند. دو مقدار اول از مدل، سومی از فیلد نماست.</li>
+<li><code>drawBricks(g)</code> آجرهای نابودشده را رد می‌کند. شماره‌ی ردیف را از <code>(y-BRICK_TOP)/(BRICK_HEIGHT+BRICK_GAP)</code> بازسازی می‌کند و رنگ ردیف را از آرایه‌ی پنج‌رنگ می‌گیرد. آجرها مستطیل گوشه‌گردند. اگر تعداد ردیف‌ها زیاد شود باید انتخاب رنگ هم اصلاح شود.</li>
+<li><code>drawPaddleAndBall(g)</code> تخته‌ی گوشه‌گرد و بیضی‌ای با عرض و ارتفاع برابر برای توپ می‌کشد. تبدیل مختصات توپ به int صرفاً برای API رسم است.</li>
+<li><code>drawMessage(g)</code> براساس enum برای حالت‌های آماده، مکث، باخت و برد متن انتخاب می‌کند؛ RUNNING پیام ندارد. عرض واقعی پیکسلی متن با FontMetrics اندازه‌گیری و از آن برای وسط‌چین کردن استفاده می‌شود. مقدار چهارم رنگ مشکی آلفاست و کادر زیر پیام را نیمه‌شفاف می‌کند.</li>
+</ul>
+<h2>HighScoreStorage و InMemoryScoreStorage — رکورد</h2>
+<p>اینترفیس فقط امضای <code>loadHighScore()</code> برای خواندن و <code>saveHighScore(int score)</code> برای پیشنهاد امتیاز جدید را مشخص می‌کند. کلاس حافظه‌ای با <code>implements</code> متعهد به پیاده‌سازی هر دو است: load مقدار فیلد را می‌دهد، save فقط مقدار بزرگ‌تر را می‌پذیرد. مقدار اولیه صفر است. چون موتور ذخیره‌ساز را هنگام R عوض نمی‌کند، رکورد بین دورها می‌ماند؛ با خروج از برنامه از دست می‌رود. موتور فقط در برد یا باخت نهایی ذخیره می‌کند؛ ریست در میانه‌ی دور رکورد ثبت نمی‌کند.</p>
+<h2>سؤال‌های دفاع؛ پاسخ را اول خودت بگو</h2>
+<ol>
+<li><p><strong>چرا به این طرح شبیه MVC می‌گوییم؟</strong> مدل قوانین، نما رسم و موتور ورودی و زمان را دارد. مدل خودش تغییر را به نما اعلان نمی‌کند؛ موتور repaint می‌خواهد. بنابراین ادعای MVC خالص لازم نیست.</p>
+</li>
+<li><p><strong>ترکیب، وراثت و چندریختی کجا هستند؟</strong> مدل توپ دارد (ترکیب)، پنل بازی نوعی JPanel است (وراثت)، موتور از نوع HighScoreStorage استفاده می‌کند ولی متد پیاده‌سازی واقعی در زمان اجرا انتخاب می‌شود (چندریختی).</p>
+</li>
+<li><p><strong>final بودن ball یعنی توپ ثابت است؟</strong> ارجاع ثابت است، نه وضعیت داخلی شیء. برعکس، x و y آجر عددهای final هستند و خود مقادیر تغییر نمی‌کنند.</p>
+</li>
+<li><p><strong>چرا بعد از Space بلافاصله x تغییر نمی‌کند؟</strong> رویداد کلید سرعت و حالت را عوض می‌کند. اولین تیک بعدی x را از ۳۹۲ به ۳۹۴ و y را از ۵۲۹ به حدود ۵۲۳٫۳۴ می‌برد، به شرطی که تخته ابتدا جابه‌جا نشده باشد.</p>
+</li>
+<li><p><strong>چرا همه‌چیز در Main نیست؟</strong> برای تغییر ظاهر نباید فرمول توپ را تغییر دهیم؛ برای افزودن ذخیره‌ساز فایل هم نیازی به تغییر کلاس توپ یا رسم نیست. جدایی مسئولیت‌ها تست قوانین را بدون پنجره ممکن می‌کند.</p>
+</li>
+<li><p><strong>حداکثر امتیاز؟</strong> چهل آجر ضربدر صد، یعنی چهار هزار. هر آجر تنها یک بار امتیاز می‌دهد چون آجرهای destroyed رد می‌شوند.</p>
+</li>
+<li><p><strong>چرا درصد پیشروی یا رکورد بلافاصله بعد از هر آجر به‌عنوان Best نمایش داده نمی‌شود؟</strong> Score بلافاصله زیاد می‌شود، ولی ذخیره‌ی Best تنها پس از برد یا باخت است. نمایش دو مفهوم متفاوت است.</p>
+</li>
+<li><p><strong>چرا JAR روی ویندوز کار می‌کند؟</strong> حاوی بایت‌کد جاواست، نه دستور ماشین مخصوص مک. JVM ویندوز همان بایت‌کد را اجرا می‌کند. bat فقط اجرای دستور مناسب ویندوز را ساده می‌کند.</p>
+</li>
+<li><p><strong>هزینه‌ی بررسی برخورد چقدر است؟</strong> برای n آجر در بدترین حالت O(n) در هر تیک حرکت؛ شمارش آجرهای باقی‌مانده پس از برخورد نیز O(n) است. دو پیمایش متوالی O(n²) نیستند.</p>
+</li>
+<li><p><strong>دو بهبود واقعی؟</strong> تشخیص جهت برخورد آجر برای برگشت افقی در ضربه‌ی جانبی؛ ذخیره‌ی رکورد فقط هنگام ورود به حالت پایانی، نه در هر تیک پایانی. دومی وقتی ذخیره‌ساز فایل باشد مهم‌تر می‌شود.</p>
+</li>
+<li><p><strong>اگر سرعت خیلی زیاد شود؟</strong> توپ می‌تواند میان دو موقعیت نمونه‌برداری از یک آجر رد شود بدون آنکه در انتهای تیک هم‌پوشانی داشته باشد. می‌توان از زیرگام‌های فیزیک یا محاسبه‌ی برخورد روی مسیر حرکت استفاده کرد.</p>
+</li>
+<li><p><strong>چطور تست می‌کنی؟</strong> یک مدل تازه باید READY با ۳ جان، صفر امتیاز و ۴۰ آجر سالم باشد. با حرکت زیاد به چپ تخته باید روی صفر بماند. برای ذخیره‌ساز، ثبت ۵۰۰ و بعد ۳۰۰ باید همچنان ۵۰۰ برگرداند. در تست دستی، هنگام PAUSED جای توپ را قبل و بعد مقایسه کن و پس از از دست دادن یک جان بررسی کن آجرهای شکسته برنگشته باشند.</p>
+</li>
+</ol>
+<h2>مسیر پیشنهادی برای ارائه</h2>
+<p>پنجره را باز کن، پیش از پرتاب تخته را حرکت بده تا READY معلوم شود، Space بزن و بعد P را بزن. حالا که صحنه ثابت است، در سورس به ترتیب <code>GameEngine.update</code>، <code>GameModel.moveBall</code> و <code>Ball.bounceOffPaddle</code> را نشان بده: اولی می‌گوید «چه زمانی حرکت کنیم»، دومی «چه چیزی برخورد محسوب می‌شود» و سومی «مسیر بعدی چه باشد». در پایان با R فرق شروع دوباره و ادامه‌ی بازی را نشان بده.</p>
+<h2>پیوست: سورس با شمارهٔ خط</h2><details><summary><bdi>src/breakout/Main.java</bdi></summary><pre>  1  package breakout;
+  2  
+  3  import breakout.controller.GameEngine;
+  4  import breakout.model.GameModel;
+  5  import breakout.storage.HighScoreStorage;
+  6  import breakout.storage.InMemoryScoreStorage;
+  7  import breakout.view.BreakoutCanvas;
+  8  
+  9  import javax.swing.JFrame;
+ 10  import javax.swing.SwingUtilities;
+ 11  
+ 12  public class Main {
+ 13      public static void main(String[] args) {
+ 14          SwingUtilities.invokeLater(() -&gt; {
+ 15              HighScoreStorage scoreStorage = new InMemoryScoreStorage();
+ 16              GameModel model = new GameModel();
+ 17              BreakoutCanvas canvas = new BreakoutCanvas(model);
+ 18              GameEngine engine = new GameEngine(model, canvas, scoreStorage);
+ 19  
+ 20              JFrame window = new JFrame(&quot;Breakout&quot;);
+ 21              window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+ 22              window.setResizable(false);
+ 23              window.add(canvas);
+ 24              window.pack();
+ 25              window.setLocationRelativeTo(null);
+ 26              window.setVisible(true);
+ 27              canvas.requestFocusInWindow();
+ 28              engine.start();
+ 29          });
+ 30      }
+ 31  }</pre></details><details><summary><bdi>src/breakout/controller/GameEngine.java</bdi></summary><pre>  1  package breakout.controller;
+  2  
+  3  import breakout.model.GameModel;
+  4  import breakout.model.GameSettings;
+  5  import breakout.model.GameState;
+  6  import breakout.storage.HighScoreStorage;
+  7  import breakout.view.BreakoutCanvas;
+  8  
+  9  import javax.swing.AbstractAction;
+ 10  import javax.swing.ActionMap;
+ 11  import javax.swing.InputMap;
+ 12  import javax.swing.KeyStroke;
+ 13  import javax.swing.Timer;
+ 14  import java.awt.event.ActionEvent;
+ 15  import java.awt.event.KeyEvent;
+ 16  
+ 17  public class GameEngine {
+ 18      private final GameModel model;
+ 19      private final BreakoutCanvas canvas;
+ 20      private final HighScoreStorage scoreStorage;
+ 21      private final Timer timer;
+ 22      private boolean leftPressed;
+ 23      private boolean rightPressed;
+ 24  
+ 25      public GameEngine(GameModel model, BreakoutCanvas canvas, HighScoreStorage scoreStorage) {
+ 26          this.model = model;
+ 27          this.canvas = canvas;
+ 28          this.scoreStorage = scoreStorage;
+ 29          canvas.setHighScore(scoreStorage.loadHighScore());
+ 30          timer = new Timer(GameSettings.TICK_MS, event -&gt; update());
+ 31          setUpKeys();
+ 32      }
+ 33  
+ 34      public void start() {
+ 35          timer.start();
+ 36      }
+ 37  
+ 38      private void setUpKeys() {
+ 39          InputMap input = canvas.getInputMap();
+ 40          ActionMap actions = canvas.getActionMap();
+ 41          bind(input, actions, &quot;left-press&quot;, KeyEvent.VK_LEFT, true, () -&gt; leftPressed = true);
+ 42          bind(input, actions, &quot;left-release&quot;, KeyEvent.VK_LEFT, false, () -&gt; leftPressed = false);
+ 43          bind(input, actions, &quot;right-press&quot;, KeyEvent.VK_RIGHT, true, () -&gt; rightPressed = true);
+ 44          bind(input, actions, &quot;right-release&quot;, KeyEvent.VK_RIGHT, false, () -&gt; rightPressed = false);
+ 45          bind(input, actions, &quot;space&quot;, KeyEvent.VK_SPACE, true, this::onSpace);
+ 46          bind(input, actions, &quot;pause&quot;, KeyEvent.VK_P, true, this::onPause);
+ 47          bind(input, actions, &quot;reset&quot;, KeyEvent.VK_R, true, this::reset);
+ 48      }
+ 49  
+ 50      private void bind(InputMap input, ActionMap actions, String name, int key, boolean pressed, Runnable task) {
+ 51          input.put(KeyStroke.getKeyStroke(key, 0, !pressed), name);
+ 52          actions.put(name, new AbstractAction() {
+ 53              @Override
+ 54              public void actionPerformed(ActionEvent event) {
+ 55                  task.run();
+ 56              }
+ 57          });
+ 58      }
+ 59  
+ 60      private void onSpace() {
+ 61          if (model.getState() == GameState.READY) {
+ 62              model.launch();
+ 63              model.setState(GameState.RUNNING);
+ 64          }
+ 65      }
+ 66  
+ 67      private void onPause() {
+ 68          if (model.getState() == GameState.RUNNING) model.setState(GameState.PAUSED);
+ 69          else if (model.getState() == GameState.PAUSED) model.setState(GameState.RUNNING);
+ 70      }
+ 71  
+ 72      private void reset() {
+ 73          model.reset();
+ 74          leftPressed = false;
+ 75          rightPressed = false;
+ 76          canvas.setHighScore(scoreStorage.loadHighScore());
+ 77      }
+ 78  
+ 79      private void update() {
+ 80          GameState state = model.getState();
+ 81          if (state == GameState.READY || state == GameState.RUNNING) {
+ 82              if (leftPressed) model.movePaddleLeft();
+ 83              if (rightPressed) model.movePaddleRight();
+ 84          }
+ 85          if (model.getState() == GameState.READY) {
+ 86              model.updateReadyBall();
+ 87          } else if (model.getState() == GameState.RUNNING) {
+ 88              model.moveBall();
+ 89          }
+ 90  
+ 91          if (model.getState() == GameState.GAME_OVER || model.getState() == GameState.VICTORY) {
+ 92              scoreStorage.saveHighScore(model.getScore());
+ 93          }
+ 94          canvas.setHighScore(scoreStorage.loadHighScore());
+ 95          canvas.repaint();
+ 96      }
+ 97  }</pre></details><details><summary><bdi>src/breakout/model/Ball.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  public class Ball {
+  4      private double x;
+  5      private double y;
+  6      private double velocityX;
+  7      private double velocityY;
+  8  
+  9      public void attachTo(Paddle paddle) {
+ 10          x = paddle.getCenterX() - GameSettings.BALL_RADIUS;
+ 11          y = GameSettings.PADDLE_Y - GameSettings.BALL_SIZE;
+ 12          velocityX = 0;
+ 13          velocityY = 0;
+ 14      }
+ 15  
+ 16      public void launch() {
+ 17          velocityX = 2.0;
+ 18          velocityY = -Math.sqrt(GameSettings.BALL_SPEED * GameSettings.BALL_SPEED - velocityX * velocityX);
+ 19      }
+ 20  
+ 21      public void move() {
+ 22          x += velocityX;
+ 23          y += velocityY;
+ 24      }
+ 25  
+ 26      public void reverseX() {
+ 27          velocityX = -velocityX;
+ 28      }
+ 29  
+ 30      public void reverseY() {
+ 31          velocityY = -velocityY;
+ 32      }
+ 33  
+ 34      public void bounceOffPaddle(Paddle paddle) {
+ 35          double offset = (x + GameSettings.BALL_RADIUS - paddle.getCenterX()) / (GameSettings.PADDLE_WIDTH / 2.0);
+ 36          offset = Math.max(-1.0, Math.min(1.0, offset));
+ 37          double angle = Math.toRadians(offset * 60.0);
+ 38          velocityX = GameSettings.BALL_SPEED * Math.sin(angle);
+ 39          velocityY = -GameSettings.BALL_SPEED * Math.cos(angle);
+ 40      }
+ 41  
+ 42      public double getX() { return x; }
+ 43      public double getY() { return y; }
+ 44      public double getVelocityX() { return velocityX; }
+ 45      public double getVelocityY() { return velocityY; }
+ 46      public void setX(double x) { this.x = x; }
+ 47      public void setY(double y) { this.y = y; }
+ 48  }</pre></details><details><summary><bdi>src/breakout/model/Brick.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  public class Brick {
+  4      private final int x;
+  5      private final int y;
+  6      private boolean destroyed;
+  7  
+  8      public Brick(int row, int column) {
+  9          x = GameSettings.BRICK_LEFT + column * (GameSettings.BRICK_WIDTH + GameSettings.BRICK_GAP);
+ 10          y = GameSettings.BRICK_TOP + row * (GameSettings.BRICK_HEIGHT + GameSettings.BRICK_GAP);
+ 11      }
+ 12  
+ 13      public void hit() {
+ 14          destroyed = true;
+ 15      }
+ 16  
+ 17      public int getX() { return x; }
+ 18      public int getY() { return y; }
+ 19      public boolean isDestroyed() { return destroyed; }
+ 20  }</pre></details><details><summary><bdi>src/breakout/model/GameModel.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  import java.awt.Rectangle;
+  4  import java.util.ArrayList;
+  5  import java.util.Collections;
+  6  import java.util.List;
+  7  
+  8  public class GameModel {
+  9      private final Paddle paddle = new Paddle();
+ 10      private final Ball ball = new Ball();
+ 11      private final List&lt;Brick&gt; bricks = new ArrayList&lt;&gt;();
+ 12      private GameState state = GameState.READY;
+ 13      private int score;
+ 14      private int lives = GameSettings.START_LIVES;
+ 15  
+ 16      public GameModel() {
+ 17          createBricks();
+ 18          ball.attachTo(paddle);
+ 19      }
+ 20  
+ 21      private void createBricks() {
+ 22          bricks.clear();
+ 23          for (int row = 0; row &lt; GameSettings.BRICK_ROWS; row++) {
+ 24              for (int column = 0; column &lt; GameSettings.BRICK_COLS; column++) {
+ 25                  bricks.add(new Brick(row, column));
+ 26              }
+ 27          }
+ 28      }
+ 29  
+ 30      public void reset() {
+ 31          paddle.reset();
+ 32          ball.attachTo(paddle);
+ 33          createBricks();
+ 34          score = 0;
+ 35          lives = GameSettings.START_LIVES;
+ 36          state = GameState.READY;
+ 37      }
+ 38  
+ 39      public void updateReadyBall() {
+ 40          ball.attachTo(paddle);
+ 41      }
+ 42  
+ 43      public boolean moveBall() {
+ 44          ball.move();
+ 45          if (ball.getX() &lt; 0) {
+ 46              ball.setX(0);
+ 47              ball.reverseX();
+ 48          } else if (ball.getX() + GameSettings.BALL_SIZE &gt; GameSettings.WIDTH) {
+ 49              ball.setX(GameSettings.WIDTH - GameSettings.BALL_SIZE);
+ 50              ball.reverseX();
+ 51          }
+ 52          if (ball.getY() &lt; GameSettings.HUD_HEIGHT) {
+ 53              ball.setY(GameSettings.HUD_HEIGHT);
+ 54              ball.reverseY();
+ 55          }
+ 56  
+ 57          Rectangle ballBox = new Rectangle((int) ball.getX(), (int) ball.getY(), GameSettings.BALL_SIZE, GameSettings.BALL_SIZE);
+ 58          Rectangle paddleBox = new Rectangle(paddle.getX(), paddle.getY(), GameSettings.PADDLE_WIDTH, GameSettings.PADDLE_HEIGHT);
+ 59          if (ball.getVelocityY() &gt; 0 &amp;&amp; ballBox.intersects(paddleBox)) {
+ 60              ball.setY(paddle.getY() - GameSettings.BALL_SIZE);
+ 61              ball.bounceOffPaddle(paddle);
+ 62          }
+ 63  
+ 64          for (Brick brick : bricks) {
+ 65              if (!brick.isDestroyed()) {
+ 66                  Rectangle brickBox = new Rectangle(brick.getX(), brick.getY(), GameSettings.BRICK_WIDTH, GameSettings.BRICK_HEIGHT);
+ 67                  if (ballBox.intersects(brickBox)) {
+ 68                      brick.hit();
+ 69                      score += GameSettings.BRICK_POINTS;
+ 70                      ball.reverseY();
+ 71                      if (getRemainingBricks() == 0) {
+ 72                          state = GameState.VICTORY;
+ 73                      }
+ 74                      break;
+ 75                  }
+ 76              }
+ 77          }
+ 78  
+ 79          if (ball.getY() + GameSettings.BALL_SIZE &gt; GameSettings.HEIGHT) {
+ 80              lives--;
+ 81              if (lives == 0) {
+ 82                  state = GameState.GAME_OVER;
+ 83              } else {
+ 84                  state = GameState.READY;
+ 85                  ball.attachTo(paddle);
+ 86              }
+ 87              return true;
+ 88          }
+ 89          return false;
+ 90      }
+ 91  
+ 92      public void launch() {
+ 93          ball.launch();
+ 94      }
+ 95  
+ 96      public void movePaddleLeft() { paddle.moveLeft(); }
+ 97      public void movePaddleRight() { paddle.moveRight(); }
+ 98      public void setState(GameState state) { this.state = state; }
+ 99      public GameState getState() { return state; }
+100      public Paddle getPaddle() { return paddle; }
+101      public Ball getBall() { return ball; }
+102      public List&lt;Brick&gt; getBricks() { return Collections.unmodifiableList(bricks); }
+103      public int getScore() { return score; }
+104      public int getLives() { return lives; }
+105      public int getRemainingBricks() {
+106          int remaining = 0;
+107          for (Brick brick : bricks) {
+108              if (!brick.isDestroyed()) remaining++;
+109          }
+110          return remaining;
+111      }
+112  }</pre></details><details><summary><bdi>src/breakout/model/GameSettings.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  public final class GameSettings {
+  4      public static final int WIDTH = 800;
+  5      public static final int HEIGHT = 600;
+  6      public static final int HUD_HEIGHT = 35;
+  7      public static final int PADDLE_WIDTH = 100;
+  8      public static final int PADDLE_HEIGHT = 15;
+  9      public static final int PADDLE_Y = 545;
+ 10      public static final int PADDLE_STEP = 8;
+ 11      public static final int BALL_SIZE = 16;
+ 12      public static final int BALL_RADIUS = 8;
+ 13      public static final double BALL_SPEED = 6.0;
+ 14      public static final int BRICK_ROWS = 5;
+ 15      public static final int BRICK_COLS = 8;
+ 16      public static final int BRICK_WIDTH = 85;
+ 17      public static final int BRICK_HEIGHT = 25;
+ 18      public static final int BRICK_GAP = 6;
+ 19      public static final int BRICK_LEFT = 39;
+ 20      public static final int BRICK_TOP = 60;
+ 21      public static final int BRICK_POINTS = 100;
+ 22      public static final int START_LIVES = 3;
+ 23      public static final int TICK_MS = 1000 / 60;
+ 24  
+ 25      private GameSettings() {
+ 26      }
+ 27  }</pre></details><details><summary><bdi>src/breakout/model/GameState.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  public enum GameState {
+  4      READY,
+  5      RUNNING,
+  6      PAUSED,
+  7      GAME_OVER,
+  8      VICTORY
+  9  }</pre></details><details><summary><bdi>src/breakout/model/Paddle.java</bdi></summary><pre>  1  package breakout.model;
+  2  
+  3  public class Paddle {
+  4      private int x;
+  5  
+  6      public Paddle() {
+  7          reset();
+  8      }
+  9  
+ 10      public void moveLeft() {
+ 11          x = Math.max(0, x - GameSettings.PADDLE_STEP);
+ 12      }
+ 13  
+ 14      public void moveRight() {
+ 15          x = Math.min(GameSettings.WIDTH - GameSettings.PADDLE_WIDTH, x + GameSettings.PADDLE_STEP);
+ 16      }
+ 17  
+ 18      public void reset() {
+ 19          x = (GameSettings.WIDTH - GameSettings.PADDLE_WIDTH) / 2;
+ 20      }
+ 21  
+ 22      public int getX() {
+ 23          return x;
+ 24      }
+ 25  
+ 26      public int getY() {
+ 27          return GameSettings.PADDLE_Y;
+ 28      }
+ 29  
+ 30      public int getCenterX() {
+ 31          return x + GameSettings.PADDLE_WIDTH / 2;
+ 32      }
+ 33  }</pre></details><details><summary><bdi>src/breakout/storage/HighScoreStorage.java</bdi></summary><pre>  1  package breakout.storage;
+  2  
+  3  public interface HighScoreStorage {
+  4      int loadHighScore();
+  5      void saveHighScore(int score);
+  6  }</pre></details><details><summary><bdi>src/breakout/storage/InMemoryScoreStorage.java</bdi></summary><pre>  1  package breakout.storage;
+  2  
+  3  public class InMemoryScoreStorage implements HighScoreStorage {
+  4      private int highScore;
+  5  
+  6      @Override
+  7      public int loadHighScore() {
+  8          return highScore;
+  9      }
+ 10  
+ 11      @Override
+ 12      public void saveHighScore(int score) {
+ 13          if (score &gt; highScore) {
+ 14              highScore = score;
+ 15          }
+ 16      }
+ 17  }</pre></details><details><summary><bdi>src/breakout/view/BreakoutCanvas.java</bdi></summary><pre>  1  package breakout.view;
+  2  
+  3  import breakout.model.Brick;
+  4  import breakout.model.GameModel;
+  5  import breakout.model.GameSettings;
+  6  import breakout.model.GameState;
+  7  
+  8  import javax.swing.JPanel;
+  9  import java.awt.Color;
+ 10  import java.awt.Dimension;
+ 11  import java.awt.Font;
+ 12  import java.awt.Graphics;
+ 13  import java.awt.Graphics2D;
+ 14  import java.awt.RenderingHints;
+ 15  
+ 16  public class BreakoutCanvas extends JPanel {
+ 17      private final GameModel model;
+ 18      private int highScore;
+ 19  
+ 20      public BreakoutCanvas(GameModel model) {
+ 21          this.model = model;
+ 22          setPreferredSize(new Dimension(GameSettings.WIDTH, GameSettings.HEIGHT));
+ 23          setBackground(new Color(18, 24, 38));
+ 24          setFocusable(true);
+ 25      }
+ 26  
+ 27      public void setHighScore(int highScore) {
+ 28          this.highScore = highScore;
+ 29      }
+ 30  
+ 31      @Override
+ 32      protected void paintComponent(Graphics graphics) {
+ 33          super.paintComponent(graphics);
+ 34          Graphics2D g = (Graphics2D) graphics.create();
+ 35          g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+ 36          drawHud(g);
+ 37          drawBricks(g);
+ 38          drawPaddleAndBall(g);
+ 39          drawMessage(g);
+ 40          g.dispose();
+ 41      }
+ 42  
+ 43      private void drawHud(Graphics2D g) {
+ 44          g.setColor(new Color(30, 39, 57));
+ 45          g.fillRect(0, 0, GameSettings.WIDTH, GameSettings.HUD_HEIGHT);
+ 46          g.setFont(new Font(&quot;SansSerif&quot;, Font.BOLD, 14));
+ 47          g.setColor(Color.WHITE);
+ 48          g.drawString(&quot;Score: &quot; + model.getScore(), 20, 23);
+ 49          g.drawString(&quot;Lives: &quot; + model.getLives(), 360, 23);
+ 50          g.drawString(&quot;Best: &quot; + highScore, 680, 23);
+ 51      }
+ 52  
+ 53      private void drawBricks(Graphics2D g) {
+ 54          Color[] colors = {new Color(239, 91, 91), new Color(244, 151, 77), new Color(239, 203, 87),
+ 55                  new Color(82, 190, 143), new Color(88, 154, 224)};
+ 56          for (Brick brick : model.getBricks()) {
+ 57              if (!brick.isDestroyed()) {
+ 58                  int row = (brick.getY() - GameSettings.BRICK_TOP) / (GameSettings.BRICK_HEIGHT + GameSettings.BRICK_GAP);
+ 59                  g.setColor(colors[row]);
+ 60                  g.fillRoundRect(brick.getX(), brick.getY(), GameSettings.BRICK_WIDTH, GameSettings.BRICK_HEIGHT, 6, 6);
+ 61              }
+ 62          }
+ 63      }
+ 64  
+ 65      private void drawPaddleAndBall(Graphics2D g) {
+ 66          g.setColor(new Color(91, 203, 225));
+ 67          g.fillRoundRect(model.getPaddle().getX(), model.getPaddle().getY(), GameSettings.PADDLE_WIDTH,
+ 68                  GameSettings.PADDLE_HEIGHT, 8, 8);
+ 69          g.setColor(new Color(255, 246, 220));
+ 70          g.fillOval((int) model.getBall().getX(), (int) model.getBall().getY(), GameSettings.BALL_SIZE, GameSettings.BALL_SIZE);
+ 71      }
+ 72  
+ 73      private void drawMessage(Graphics2D g) {
+ 74          GameState state = model.getState();
+ 75          String message = null;
+ 76          if (state == GameState.READY) message = &quot;Press SPACE to launch&quot;;
+ 77          if (state == GameState.PAUSED) message = &quot;PAUSED  -  Press P to continue&quot;;
+ 78          if (state == GameState.GAME_OVER) message = &quot;GAME OVER  -  Press R to play again&quot;;
+ 79          if (state == GameState.VICTORY) message = &quot;YOU WIN!  -  Press R to play again&quot;;
+ 80          if (message != null) {
+ 81              g.setFont(new Font(&quot;SansSerif&quot;, Font.BOLD, 24));
+ 82              int width = g.getFontMetrics().stringWidth(message);
+ 83              g.setColor(new Color(0, 0, 0, 170));
+ 84              g.fillRoundRect((GameSettings.WIDTH - width) / 2 - 22, 275, width + 44, 54, 16, 16);
+ 85              g.setColor(Color.WHITE);
+ 86              g.drawString(message, (GameSettings.WIDTH - width) / 2, 310);
+ 87          }
+ 88      }
+ 89  }</pre></details></html>
